@@ -1,0 +1,78 @@
+Option Explicit
+
+Sub FillContentControls()
+    Dim wdApp As Object
+    Dim wdDoc As Object
+    Dim cc As Object ' ContentControl
+    Dim ws As Worksheet
+    
+    Set ws = ThisWorkbook.Sheets("Export")
+    
+    ' если word открыт подключаемся к нему, если нет открываем новый
+    On Error Resume Next
+    Set wdApp = GetObject(Class:="Word.Application")
+    If wdApp Is Nothing Then Set wdApp = CreateObject("Word.Application")
+    On Error GoTo 0
+    
+    wdApp.Visible = True
+    Set wdDoc = wdApp.Documents.Open("D:\Макросы\Автопреза\шаблон_word.docx")
+    
+    ' Поиск элемента управления по заголовку (Title)
+    ' Индекс (1) нужен, так как элементов с одним именем может быть несколько
+    If wdDoc.SelectContentControlsByTitle("текст 1").Count > 0 Then
+        Set cc = wdDoc.SelectContentControlsByTitle("текст 1").Item(1)
+        
+        ' Вставка значения
+        cc.Range.Text = ws.Range("B9").Value
+        
+        ' Опционально: снятие выделения плейсхолдера цветом после заполнения
+        cc.Appearance = 0 ' wdContentControlHidden
+    Else
+        MsgBox " Элемент 'текст 1' не найден в Word!"
+    End If
+    
+    ' Элемент 'текст 1' не найден в Word!
+    Set wdDoc = Nothing
+    Set wdApp = Nothing
+End Sub
+
+Sub UpdateContentControlsFromColumn()
+    Dim wdApp As Object, wdDoc As Object, cc As Object
+    Dim ws As Worksheet
+    Dim foundCell As Range
+    
+    ' Настройки листа
+    Set ws = ThisWorkbook.Sheets("Лист3") ' Лист, где данные в столбик
+    
+    ' Подключение к Word
+    On Error Resume Next
+    Set wdApp = GetObject(Class:="Word.Application")
+    If wdApp Is Nothing Then Set wdApp = CreateObject("Word.Application")
+    On Error GoTo 0
+    
+    wdApp.Visible = True
+    ' Укажите путь к вашему шаблону
+    Set wdDoc = wdApp.Documents.Open("D:\Макросы\Автопреза\шаблон_word.docx")
+    
+    ' ЦИКЛ ПО ВСЕМ ЭЛЕМЕНТАМ УПРАВЛЕНИЯ В WORD
+    For Each cc In wdDoc.ContentControls
+        ' Проверяем, есть ли у элемента заголовок (Title)
+        If cc.Title <> "" Then
+            ' Ищем заголовок элемента в СТОЛБЦЕ A (Column 1)
+            Set foundCell = ws.Columns(1).Find(What:=cc.Title, LookIn:=-4163, LookAt:=1)
+            
+            If Not foundCell Is Nothing Then
+                ' Если нашли, берем значение из соседней ячейки справа (столбец B)
+                cc.Range.Text = foundCell.Offset(0, 1).Value
+            End If
+        End If
+    Next cc
+    
+    MsgBox "Данные из столбца успешно перенесены!", vbInformation
+    
+    'в word - вкладка разработчик - элементы управления - элемент управления содержимым "форматированный текст"/"обычный текст"
+    'вставляем блок далее нажимаем свойства - задаем название в соответствии с названием блока из excel
+    'далее можем переносить
+    
+End Sub
+
